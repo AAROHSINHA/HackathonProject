@@ -8,11 +8,17 @@ from app.config import GEMINI_API_KEY, MIN_COUNT
 from app.database import get_session
 from app.schemas import CountResult, Filters, Option, Options, Question
 from app.services.counting import count_patients
+from app.services.presets import find_preset
 from app.services.translator import TranslationError, translate
 from app.services.vocabulary import Vocabulary, load_vocabulary
 
 router = APIRouter()
 logger = logging.getLogger("uvicorn.error")
+
+# Shown to users. The technical reason only goes to the server log.
+MODEL_BUSY = "Our AI model is facing high traffic right now. Please try again in a moment, or use the Dropdown mode."
+MODEL_UNAVAILABLE = "Plain-English questions aren't available right now. Please use the Dropdown mode."
+SERVER_ERROR = "Something went wrong on our side. Please try again."
 
 
 def describe(filters: Filters, vocabulary: Vocabulary) -> list[str]:
@@ -107,19 +113,28 @@ def count(filters: Filters, session: Session = Depends(get_session)):
 
 @router.post("/ask", response_model=CountResult)
 def ask(body: Question, session: Session = Depends(get_session)):
-    if not GEMINI_API_KEY:
-        raise HTTPException(503, "Plain-English questions are off. Set GEMINI_API_KEY in backend/.env")
-
     logger.info("POST /ask question=%r", body.question)
     try:
         vocabulary = load_vocabulary(session)
+
+        preset = find_preset(body.question)
+        if preset:
+            logger.info("Using the preset filters for this question")
+            return run_count(session, Filters(**preset), vocabulary)
+
+        if not GEMINI_API_KEY:
+            logger.warning("GEMINI_API_KEY is not set in backend/.env")
+            raise HTTPException(503, MODEL_UNAVAILABLE)
         result = translate(body.question, vocabulary)
+    except HTTPException:
+        raise
     except TranslationError as error:
         logger.error("Translation failed: %s", error)
-        raise HTTPException(502, f"The language model request failed. {error}")
-    except Exception as error:
+        busy = str(error).startswith(("status 429", "status 503", "ReadTimeout"))
+        raise HTTPException(502, MODEL_BUSY if busy else MODEL_UNAVAILABLE)
+    except Exception:
         logger.exception("/ask failed")
-        raise HTTPException(500, f"Server error. {type(error).__name__}: {error}")
+        raise HTTPException(500, SERVER_ERROR)
 
     if "unsupported" in result:
         return unsupported(str(result["unsupported"]))
