@@ -13,8 +13,8 @@ class Filters(BaseModel):
     lab: str | None = Field(None, min_length=1, max_length=40)
     above: float | None = Field(None, strict=True, allow_inf_nan=False)
     below: float | None = Field(None, strict=True, allow_inf_nan=False)
-    min_age: float | None = Field(None, strict=True, allow_inf_nan=False)
-    max_age: float | None = Field(None, strict=True, allow_inf_nan=False)
+    min_age: float | None = Field(None, strict=True, allow_inf_nan=False, ge=0, le=120)
+    max_age: float | None = Field(None, strict=True, allow_inf_nan=False, ge=0, le=120)
     after_first_drug: bool = False
 
     @model_validator(mode="after")
@@ -25,6 +25,10 @@ class Filters(BaseModel):
             raise ValueError("above and below need a lab.")
         if self.after_first_drug and not (self.drug and self.lab):
             raise ValueError("after_first_drug needs both a drug and a lab.")
+        if self.min_age is not None and self.max_age is not None and self.min_age > self.max_age:
+            raise ValueError("min_age cannot be greater than max_age.")
+        if self.above is not None and self.below is not None and self.above >= self.below:
+            raise ValueError("above must be smaller than below.")
         return self
 
 

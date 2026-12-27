@@ -108,7 +108,9 @@ def options(session: Session = Depends(get_session)):
 
 @router.post("/count", response_model=CountResult)
 def count(filters: Filters, session: Session = Depends(get_session)):
-    return run_count(session, filters, load_vocabulary(session))
+    vocabulary = load_vocabulary(session)
+    problem = unknown_term(filters, vocabulary)
+    return unsupported(problem) if problem else run_count(session, filters, vocabulary)
 
 
 @router.post("/ask", response_model=CountResult)
