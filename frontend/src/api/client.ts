@@ -22,7 +22,7 @@ export async function request<T>(path: string, body?: unknown): Promise<T> {
     });
   } catch (error) {
     console.error("[api] request failed:", error);
-    throw new Error("Could not reach the server. Check that the backend is running.", { cause: error });
+    throw new Error("We can't reach the service right now. Please try again in a moment.", { cause: error });
   }
 
   const data = await response.json().catch(() => null);
