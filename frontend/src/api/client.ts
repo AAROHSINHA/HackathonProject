@@ -28,7 +28,8 @@ export async function request<T>(path: string, body?: unknown): Promise<T> {
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     console.error("[api] server error:", response.status, data);
-    const detail = typeof data?.detail === "string" ? data.detail : null;
+    // Rejected fields come back as a list, each with its own message.
+    const detail = typeof data?.detail === "string" ? data.detail : data?.detail?.[0]?.msg;
     throw new Error(detail ?? "Something went wrong. Please try again.");
   }
   console.log("[api] result:", data);
