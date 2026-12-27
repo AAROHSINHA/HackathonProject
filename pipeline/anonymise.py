@@ -6,6 +6,8 @@ import os
 import secrets
 from pathlib import Path
 
+from ingest import read_env_value
+
 ENV_FILE = Path(__file__).resolve().parent / ".env"
 KEY_NAME = "SECRET_KEY"
 
@@ -18,20 +20,9 @@ ID_COLUMNS = {
 }
 
 
-def read_key_from_file(path):
-    if not path.is_file():
-        return None
-    for line in path.read_text(encoding="utf-8-sig").splitlines():
-        name, _, value = line.partition("=")
-        value = value.strip().strip("\"'")
-        if name.strip() == KEY_NAME and value:
-            return value
-    return None
-
-
 def load_secret_key():
     """Use the key from the environment or .env, creating one on the first run."""
-    key = os.environ.get(KEY_NAME) or read_key_from_file(ENV_FILE)
+    key = os.environ.get(KEY_NAME) or read_env_value(ENV_FILE, KEY_NAME)
     if key:
         return key.encode()
 

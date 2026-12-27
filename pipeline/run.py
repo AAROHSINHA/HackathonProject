@@ -1,11 +1,9 @@
-"""Runs the pipeline: load, clean, shift dates, replace IDs and save.
-
-Database loading will be added later.
-"""
+"""Runs the pipeline: load, clean, shift dates, replace IDs, save and load the database."""
 
 from anonymise import anonymise_tables, load_secret_key
 from date_shift import shift_tables
 from ingest import load_all, parse_args
+from load_db import load_database
 from preprocess import clean_all, save_all
 from query import query_loop
 
@@ -36,6 +34,7 @@ def main():
     print()
     print(report.summary().to_string(index=False))
 
+    load_database(tables, report)
     query_loop(tables)
 
 

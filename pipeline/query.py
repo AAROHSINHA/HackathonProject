@@ -4,6 +4,7 @@ Run this file on its own to query the CSVs already in the output folder.
 """
 
 import json
+import math
 import re
 
 import pandas as pd
@@ -11,6 +12,7 @@ import pandas as pd
 from ingest import PROJECT_DIR
 
 MIN_COUNT = 10
+MAX_AGE = 120
 REFUSAL = f"Count is under {MIN_COUNT}, so it cannot be shown."
 
 TEXT_FIELDS = {"condition", "drug", "lab"}
@@ -28,11 +30,22 @@ def check_query(query):
         raise ValueError(f"Unknown field: {', '.join(sorted(unknown))}")
 
     for field in TEXT_FIELDS & set(query):
-        if not str(query[field]).strip():
-            raise ValueError(f"{field} cannot be empty.")
+        value = query[field]
+        if isinstance(value, bool) or not isinstance(value, (str, int)) or not str(value).strip():
+            raise ValueError(f"{field} must be a name or code.")
     for field in NUMBER_FIELDS & set(query):
-        if isinstance(query[field], bool) or not isinstance(query[field], (int, float)):
+        value = query[field]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
             raise ValueError(f"{field} must be a number.")
+    for field in {"min_age", "max_age"} & set(query):
+        if not 0 <= query[field] <= MAX_AGE:
+            raise ValueError(f"{field} must be between 0 and {MAX_AGE}.")
+    if query.get("min_age", 0) > query.get("max_age", MAX_AGE):
+        raise ValueError("min_age cannot be greater than max_age.")
+    if "above" in query and "below" in query and query["above"] >= query["below"]:
+        raise ValueError("above must be smaller than below.")
+    if not isinstance(query.get("after_first_drug", False), bool):
+        raise ValueError("after_first_drug must be true or false.")
 
     if not TEXT_FIELDS & set(query):
         raise ValueError("Give at least one of condition, drug or lab.")
@@ -58,6 +71,12 @@ def match_drug(medications, value):
     return medications[(medications["CODE"] == value) | named | described]
 
 
+def require_match(found, field, value):
+    if found.empty:
+        raise ValueError(f"No {field} matching '{value}' exists in the data.")
+    return found
+
+
 def first_per_patient(df, date_column):
     return df.sort_values(date_column).drop_duplicates("PATIENT").set_index("PATIENT")
 
@@ -78,18 +97,22 @@ def count_patients(tables, query):
     first_drug = None
 
     if "drug" in query:
-        first_drug = first_per_patient(match_drug(tables["medications"], query["drug"]), "START_DATE")
+        matches = require_match(match_drug(tables["medications"], query["drug"]), "drug", query["drug"])
+        first_drug = first_per_patient(matches, "START_DATE")
         groups.append(set(within_age(first_drug, query).index))
 
     if "condition" in query:
-        found = first_per_patient(match_condition(tables["conditions"], query["condition"]), "START")
+        matches = require_match(
+            match_condition(tables["conditions"], query["condition"]), "condition", query["condition"]
+        )
+        found = first_per_patient(matches, "START")
         if "drug" not in query:
             found = within_age(found, query)
         groups.append(set(found.index))
 
     if "lab" in query:
         labs = tables["observations"]
-        labs = labs[labs["CODE"] == str(query["lab"]).strip()]
+        labs = require_match(labs[labs["CODE"] == str(query["lab"]).strip()], "lab test", query["lab"])
         if "above" in query:
             labs = labs[labs["value_num"] > query["above"]]
         if "below" in query:

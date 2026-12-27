@@ -14,6 +14,10 @@ TIMESTAMP_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 HBA1C_CODE = "4548-4"
 HBA1C_UNIT = "%"
 HBA1C_RANGE = (2, 20)
+MAX_AGE = 120
+GENDERS = ["M", "F"]
+ECG_CODE = "29303009"
+MAX_VALUE_LENGTH = 500
 
 # (LOINC code, unit found, unit to use). Only the label changes, never the value.
 UNIT_LABELS = [
@@ -35,6 +39,14 @@ class Report:
     def count(self, table, action, rule, rows):
         if rows:
             self.counts.append((table, action, rule, int(rows)))
+
+    def reject_lines(self, table, lines, reason):
+        """Record lines that could not be read into the table at all."""
+        if lines:
+            self.rejected.append(pd.DataFrame(
+                {"file": f"{table}.csv", "row": lines, "reason": reason}
+            ))
+            self.count(table, "rejected", reason, len(lines))
 
     def reject(self, df, mask, table, reason):
         """Drop the masked rows and remember their line numbers."""
@@ -100,9 +112,26 @@ def reject_bad_ids(df, report):
     return report.reject(df, bad, "patients", "missing or repeated Id")
 
 
-def flag_death_before_birth(df, report):
-    df["flag_death_before_birth"] = df["DEATHDATE"] < df["BIRTHDATE"]
-    report.count("patients", "flagged", "death before birth", df["flag_death_before_birth"].sum())
+def blank_impossible_death(df, report):
+    before_birth = df["DEATHDATE"] < df["BIRTHDATE"]
+    future = df["DEATHDATE"] > pd.Timestamp.today()
+    df["flag_death_before_birth"] = before_birth
+    report.count("patients", "blanked", "DEATHDATE before birth", before_birth.sum())
+    report.count("patients", "blanked", "DEATHDATE in the future", future.sum())
+    df.loc[before_birth | future, "DEATHDATE"] = pd.NaT
+    return df
+
+
+def reject_impossible_age(df, report):
+    last_day = df["DEATHDATE"].fillna(pd.Timestamp.today())
+    too_old = (last_day.dt.year - df["BIRTHDATE"].dt.year) > MAX_AGE
+    return report.reject(df, too_old, "patients", f"age over {MAX_AGE}")
+
+
+def blank_unknown_gender(df, report):
+    unknown = df["GENDER"].notna() & ~df["GENDER"].isin(GENDERS)
+    report.count("patients", "blanked", "unrecognised GENDER", unknown.sum())
+    df.loc[unknown, "GENDER"] = None
     return df
 
 
@@ -113,7 +142,9 @@ def clean_patients(raw, report):
     df = parse_dates(df, "BIRTHDATE", DATE_FORMAT, "patients", report)
     df = parse_dates(df, "DEATHDATE", DATE_FORMAT, "patients", report)
     df = reject_bad_date(df, "BIRTHDATE", "patients", report)
-    return flag_death_before_birth(df, report)
+    df = blank_impossible_death(df, report)
+    df = reject_impossible_age(df, report)
+    return blank_unknown_gender(df, report)
 
 
 # Conditions
@@ -165,6 +196,7 @@ def clean_medications(raw, report):
     df = remove_duplicates(raw, table, report)
     df = keep_columns(df, table)
     df = reject_blank_code(df, table, report)
+    df = report.reject(df, df["DESCRIPTION"].isna(), table, "blank drug description")
     df = parse_dates(df, "START", TIMESTAMP_FORMAT, table, report)
     df = parse_dates(df, "STOP", TIMESTAMP_FORMAT, table, report)
     df = reject_bad_date(df, "START", table, report)
@@ -197,6 +229,28 @@ def reject_bad_hba1c(df, report):
     return report.reject(df, bad_value, "observations", "HbA1c bad value")
 
 
+def reject_bad_values(df, report):
+    df = report.reject(df, df["VALUE"].isna(), "observations", "blank VALUE")
+    not_number = (df["TYPE"] == "numeric") & df["value_num"].isna()
+    return report.reject(df, not_number, "observations", "VALUE is not a number")
+
+
+def reject_wrong_units(df, report):
+    """A numeric result must use the unit that most results of the same test use."""
+    measured = df["value_num"].notna() & df["UNITS"].notna()
+    usual = df[measured].groupby("CODE")["UNITS"].agg(lambda units: units.mode().iat[0])
+    wrong = measured & (df["UNITS"] != df["CODE"].map(usual))
+    return report.reject(df, wrong, "observations", "unit differs from the test's usual unit")
+
+
+def blank_unreadable_blobs(df, report):
+    """ECG pictures and signals cannot be checked for identifying detail, so they are removed."""
+    blob = (df["CODE"] == ECG_CODE) | (df["VALUE"].str.len() > MAX_VALUE_LENGTH)
+    df.loc[blob, "VALUE"] = None
+    report.count("observations", "blanked", "ECG or other encoded value", blob.sum())
+    return df
+
+
 def add_observation_day(df):
     df["OBS_DATE"] = df["DATE"].dt.normalize()
     return df
@@ -212,6 +266,9 @@ def clean_observations(raw, report):
     df = add_numeric_value(df)
     df = normalise_units(df, report)
     df = reject_bad_hba1c(df, report)
+    df = reject_bad_values(df, report)
+    df = reject_wrong_units(df, report)
+    df = blank_unreadable_blobs(df, report)
     return add_observation_day(df)
 
 
@@ -255,6 +312,8 @@ def apply_cross_table_checks(tables, report):
 
 def clean_all(raw_tables):
     report = Report()
+    for name, raw in raw_tables.items():
+        report.reject_lines(name, raw.attrs.get("bad_lines", []), "too many fields on the line")
     cleaners = {
         "patients": clean_patients,
         "conditions": clean_conditions,
