@@ -69,7 +69,7 @@ export function DropdownMode() {
   if (!options) {
     return (
       <div className="mx-auto w-full max-w-2xl px-4 py-6">
-        <AnswerSkeleton />
+        <AnswerSkeleton first="Loading the lists..." />
       </div>
     );
   }

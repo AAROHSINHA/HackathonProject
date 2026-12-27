@@ -1,4 +1,6 @@
-# Mini Clinical Data Platform
+# **For setup, see [SETUP.md](SETUP.md)**
+
+## Mini Clinical Data Platform
 
 Dumroo Hackathon 2026, Problem 3 (Healthcare).
 
@@ -11,18 +13,6 @@ This project turns four raw patient files into one clean, private dataset that c
 **Answer on the provided data: 66.**
 
 The pipeline counts this and prints it at the end of every run. The question and its filters are stored in the code, the answer is not.
-
-## Quick start
-
-Python 3.12 is needed. No database is required for this route.
-
-```powershell
-python -m venv pipeline\.venv
-.\pipeline\.venv\Scripts\python.exe -m pip install -r pipeline\requirements.txt
-.\pipeline\.venv\Scripts\python.exe pipeline\run.py --data-dir sample_data --no-db
-```
-
-Replace `sample_data` with the folder that holds the four CSV files. Database, API and website setup are in [SETUP.md](SETUP.md).
 
 ## How it works
 
@@ -71,8 +61,6 @@ At least one of `condition`, `drug` or `lab` is needed.
 | Line with too many values | Line rejected |
 | Query matching fewer than 10 patients | Refused |
 | Unknown field, impossible age, or a name not in the data | Error message |
-
-To try the file checks, copy the data folder, add bad rows to the copy and run the pipeline on it with `--no-db`. Use `--out-dir` to keep your earlier output.
 
 ## Website
 

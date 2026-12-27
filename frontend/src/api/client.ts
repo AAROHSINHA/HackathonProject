@@ -17,9 +17,7 @@ export async function request<T>(path: string, body?: unknown): Promise<T> {
     response = await fetch(`${API_URL}${path}`, {
       method: body ? "POST" : "GET",
       headers: body ? { "Content-Type": "application/json" } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(60_000),
-    });
+      body: body ? JSON.stringify(body) : undefined,    });
   } catch (error) {
     console.error("[api] request failed:", error);
     throw new Error("We can't reach the service right now. Please try again in a moment.", { cause: error });

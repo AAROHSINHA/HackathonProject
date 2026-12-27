@@ -8,7 +8,7 @@ from preprocess import DATE_FORMAT, TIMESTAMP_COLUMNS, TIMESTAMP_FORMAT
 
 BACKEND_DIR = PROJECT_DIR / "backend"
 URL_NAME = "DATABASE_URL"
-CHUNK_ROWS = 100_000
+CHUNK_ROWS = 10_000
 
 # Pipeline column -> database column. Patients must stay first, as the rest refer to them.
 COLUMNS = {
@@ -78,10 +78,18 @@ def prepare(name, df):
 
 def copy_rows(cursor, table, df):
     columns = ", ".join(f'"{column}"' for column in df.columns)
+    total = len(df)
+    chunks = -(-total // CHUNK_ROWS)
     with cursor.copy(f"COPY {table} ({columns}) FROM STDIN WITH (FORMAT csv)") as copy:
-        for start in range(0, len(df), CHUNK_ROWS):
+        for number, start in enumerate(range(0, total, CHUNK_ROWS), 1):
             chunk = df.iloc[start:start + CHUNK_ROWS]
             copy.write(chunk.to_csv(index=False, header=False, date_format=DATE_FORMAT))
+            done = start + len(chunk)
+            print(
+                f"  {table}: {done}/{total} rows ({done * 100 // total}%), "
+                f"{chunks - number} chunks left",
+                flush=True,
+            )
 
 
 def load_database(tables, report):
@@ -108,9 +116,10 @@ def load_database(tables, report):
             Base.metadata.create_all(connection)
 
             with connection.connection.cursor() as cursor:
+                # Hosted databases cancel long statements, and a large upload is slow.
+                cursor.execute("SET LOCAL statement_timeout = 0")
                 for name in COLUMNS:
                     copy_rows(cursor, name, prepare(name, tables[name]))
-                    print(f"  {name}: {len(tables[name])} rows")
 
                 rejected = report.rejected_rows().rename(columns={"row": "row_number"})
                 copy_rows(cursor, "rejected_rows", rejected)
