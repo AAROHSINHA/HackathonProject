@@ -1,27 +1,36 @@
+import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from sqlalchemy import create_engine, text
-from dotenv import load_dotenv
-import os
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 
-load_dotenv()
+from app.config import FRONTEND_ORIGIN
+from app.database import engine
+from app.routes import router
 
-DATABASE_URL = os.getenv("DATABASE_URL")
-
-app = FastAPI()
-
-engine = create_engine(DATABASE_URL)
+logger = logging.getLogger("uvicorn.error")
 
 
-@app.on_event("startup")
-def check_database():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     try:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
-        print("✅ PostgreSQL Database Connected Successfully!")
-    except Exception as e:
-        print("❌ PostgreSQL Database Connection Failed!")
-        print(f"Error: {e}")
+        logger.info("Database connected")
+    except Exception as error:
+        logger.error("Database connection failed: %s", error)
+    yield
+
+
+app = FastAPI(title="Cohort Count", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[FRONTEND_ORIGIN],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
+app.include_router(router)
 
 
 @app.get("/")
