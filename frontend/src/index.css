@@ -1,1 +1,53 @@
 @import "tailwindcss";
+
+/* Colours change with the theme, so components never need dark: variants. */
+:root {
+  --page: #ececec;
+  --surface: #f6f6f6;
+  --sunken: #e3e3e3;
+  --line: #d5d5d5;
+  --ink: #262626;
+  --muted: #6b6b6b;
+  --accent: #ff7a00;
+  --accent-soft: #ffe2c7;
+  color-scheme: light;
+}
+
+:root.dark {
+  --page: #171513;
+  --surface: #211e1b;
+  --sunken: #1d1a18;
+  --line: #34302b;
+  --ink: #ede8e2;
+  --muted: #a0968d;
+  --accent: #cf8455;
+  --accent-soft: #37281f;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer base {
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
