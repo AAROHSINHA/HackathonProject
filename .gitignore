@@ -1,0 +1,5 @@
+
+sample_data/
+output/
+.env
+pipeline/clean.ipynb

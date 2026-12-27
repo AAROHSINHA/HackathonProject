@@ -1,0 +1,18 @@
+BRAND_MAP = {
+    "camila": ["norethindrone"],
+    "errin": ["norethindrone"],
+    "jolivette": ["norethindrone"],
+    "estrostep": ["ethinyl estradiol", "norethindrone"],
+    "norinyl": ["mestranol", "norethindrone"],
+    "ortho tri-cyclen": ["ethinyl estradiol", "norgestimate"],
+    "trinessa": ["ethinyl estradiol", "norgestimate"],
+    "levora": ["ethinyl estradiol", "levonorgestrel"],
+    "seasonique": ["ethinyl estradiol", "levonorgestrel"],
+    "kyleena": ["levonorgestrel"],
+    "liletta": ["levonorgestrel"],
+    "mirena": ["levonorgestrel"],
+    "natazia": ["dienogest", "estradiol valerate"],
+    "nuvaring": ["ethinyl estradiol", "etonogestrel"],
+    "yaz": ["drospirenone", "ethinyl estradiol"],
+    "verzenio": ["abemaciclib"],
+}
