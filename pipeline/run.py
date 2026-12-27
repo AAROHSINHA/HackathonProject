@@ -34,7 +34,10 @@ def main():
     print()
     print(report.summary().to_string(index=False))
 
-    load_database(tables, report)
+    if args.no_db:
+        print("\nSkipping the database (--no-db).")
+    else:
+        load_database(tables, report)
     query_loop(tables)
 
 

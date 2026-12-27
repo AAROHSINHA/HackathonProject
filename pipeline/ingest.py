@@ -31,6 +31,10 @@ def parse_args():
         "--out-dir", type=Path, default=PROJECT_DIR / "output",
         help="folder for the cleaned CSVs (default: <project>/output)",
     )
+    parser.add_argument(
+        "--no-db", action="store_true",
+        help="run without a database: save the CSVs and answer queries from memory",
+    )
     return parser.parse_args()
 
 

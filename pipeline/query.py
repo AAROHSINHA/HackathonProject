@@ -14,6 +14,22 @@ from ingest import PROJECT_DIR
 MIN_COUNT = 10
 MAX_AGE = 120
 REFUSAL = f"Count is under {MIN_COUNT}, so it cannot be shown."
+LINE = "=" * 72
+
+# The research question from the problem statement. Only the question and its filters
+# are written here. The answer is always counted from the data.
+RESEARCH_QUESTION = (
+    "How many patients aged 18 or over when they started metformin, with type 2 diabetes,\n"
+    "had at least one HbA1c above 5.7% after their first metformin date?"
+)
+RESEARCH_QUERY = {
+    "condition": "44054006",
+    "drug": "metformin",
+    "min_age": 18,
+    "lab": "4548-4",
+    "above": 5.7,
+    "after_first_drug": True,
+}
 
 TEXT_FIELDS = {"condition", "drug", "lab"}
 NUMBER_FIELDS = {"min_age", "max_age", "above", "below"}
@@ -139,16 +155,30 @@ def answer(tables, text):
     return {"count": count}
 
 
+def show_answer(result):
+    print(f"\n  {json.dumps(result)}\n")
+    print(LINE)
+
+
+def show_research_question(tables):
+    query = json.dumps(RESEARCH_QUERY)
+    print(f"\n{LINE}\nRESEARCH QUESTION\n{LINE}\n")
+    print(RESEARCH_QUESTION)
+    print(f"\nQuery:\n{query}\n\nAnswer:")
+    show_answer(answer(tables, query))
+
+
 def query_loop(tables):
+    show_research_question(tables)
     print("\nPaste a query as one line of JSON. Press Enter on an empty line to quit.")
     while True:
         try:
-            text = input("QUERY> ").strip()
+            text = input("\nQUERY> ").strip()
         except (EOFError, KeyboardInterrupt):
             break
         if not text:
             break
-        print(json.dumps(answer(tables, text)))
+        show_answer(answer(tables, text))
 
 
 def load_output(out_dir):
