@@ -142,11 +142,23 @@ def count_patients(tables, query):
     return len(set.intersection(*groups))
 
 
+def plain_words(text):
+    """Ignore capitals, extra spaces and the final question mark."""
+    return " ".join(text.lower().split()).rstrip(" ?")
+
+
+def read_query(text):
+    """The research question can be typed as it is. Anything else must be JSON."""
+    if plain_words(text) == plain_words(RESEARCH_QUESTION):
+        return RESEARCH_QUERY
+    return json.loads(text)
+
+
 def answer(tables, text):
     try:
-        count = count_patients(tables, json.loads(text))
+        count = count_patients(tables, read_query(text))
     except json.JSONDecodeError:
-        return {"error": "That is not valid JSON."}
+        return {"error": "Type the research question above, or a query as one line of JSON."}
     except ValueError as error:
         return {"error": str(error)}
 
@@ -170,7 +182,8 @@ def show_research_question(tables):
 
 def query_loop(tables):
     show_research_question(tables)
-    print("\nPaste a query as one line of JSON. Press Enter on an empty line to quit.")
+    print("\nType the research question, or a query as one line of JSON.")
+    print("Press Enter on an empty line to quit.")
     while True:
         try:
             text = input("\nQUERY> ").strip()

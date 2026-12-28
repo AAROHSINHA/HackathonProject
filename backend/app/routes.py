@@ -8,7 +8,6 @@ from app.config import GEMINI_API_KEY, MIN_COUNT
 from app.database import get_session
 from app.schemas import CountResult, Filters, Option, Options, Question
 from app.services.counting import count_patients
-from app.services.demo_answers import find_demo_answer
 from app.services.presets import find_preset
 from app.services.translator import TranslationError, translate
 from app.services.vocabulary import Vocabulary, load_vocabulary
@@ -117,12 +116,6 @@ def count(filters: Filters, session: Session = Depends(get_session)):
 @router.post("/ask", response_model=CountResult)
 def ask(body: Question, session: Session = Depends(get_session)):
     logger.info("POST /ask question=%r", body.question)
-    demo = find_demo_answer(body.question)
-    if demo:
-        number, understood = demo
-        logger.info("Returning the fixed demo answer")
-        return CountResult(status="ok", message=f"{number} patients", count=number, understood=understood)
-
     try:
         vocabulary = load_vocabulary(session)
 
