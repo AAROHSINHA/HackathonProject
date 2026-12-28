@@ -28,7 +28,7 @@ export function Sidebar({ history, activeId, isOpen, onSelect, onNew, onClose }:
       >
         <div className="flex items-center gap-2 px-4 py-4">
           <span className="size-2.5 rounded-full bg-accent" />
-          <span className="text-sm font-semibold tracking-tight">Cohort Count</span>
+          <span className="text-sm font-semibold tracking-tight">Mini Clinical Data Platform</span>
         </div>
 
         <div className="px-3">
