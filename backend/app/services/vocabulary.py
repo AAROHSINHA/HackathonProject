@@ -3,8 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from models import Condition, Medication, Observation
@@ -26,11 +25,8 @@ _cache: Vocabulary | None = None
 
 
 def one_per_code(session: Session, model, *columns):
-    statement = (
-        select(model.code, *columns)
-        .ext(distinct_on(model.code))
-        .order_by(model.code, *columns)
-    )
+    # Grouping reads the table once. Sorting every row was too slow on a small hosted database.
+    statement = select(model.code, *(func.min(column) for column in columns)).group_by(model.code)
     return session.execute(statement).all()
 
 
